@@ -9,7 +9,7 @@
 <meta content="no-cache, no-store, must-revalidate" http-equiv="Cache-Control"/>
 <meta content="no-cache" http-equiv="Pragma"/>
 <meta content="0" http-equiv="Expires"/>
-<!-- 설계사허브 운영본 v91 · 본진 로그인 연결 -->
+<!-- 설계사허브 운영본 v92 · 본진 Drive 연결 유지 -->
 <title>설계사허브 · PC · 태블릿 · 모바일</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
 <style>
@@ -39945,6 +39945,15 @@ function openDesignProgressModal(){
       clearTimeout(timer);
       attempt.closeHeadquartersBridge=stop;
       activate(attempt,user,uid);
+      const driveGrant=result.driveGrant;
+      const driveScope='https://www.googleapis.com/auth/drive';
+      if(driveGrant?.scope===driveScope&&typeof driveGrant.access_token==='string'&&
+        driveGrant.access_token.length>0&&driveGrant.access_token.length<=16384&&Number.isFinite(driveGrant.expiresAt)){
+        const remaining=Math.floor((driveGrant.expiresAt-Date.now())/1000);
+        if(remaining>30)void window.wd09ConnectLoginDrive?.({
+          access_token:driveGrant.access_token,scope:driveScope,expires_in:Math.min(remaining,3600)
+        });
+      }
     }catch{
       if(attempt&&active===attempt)leave();
       else await attempt?.client.auth.signOut({scope:'local'}).catch(()=>{});
