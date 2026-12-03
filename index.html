@@ -9,7 +9,7 @@
 <meta content="no-cache, no-store, must-revalidate" http-equiv="Cache-Control"/>
 <meta content="no-cache" http-equiv="Pragma"/>
 <meta content="0" http-equiv="Expires"/>
-<!-- 설계사허브 운영본 v96 · 본진 Drive 연결 전달 -->
+<!-- 설계사허브 운영본 v97 · 본진 Drive 직접 전달 -->
 <title>설계사허브 · PC · 태블릿 · 모바일</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
 <style>
@@ -39880,6 +39880,30 @@ function openDesignProgressModal(){
   const headquartersOrigin='https://admin.wdwave.kr';
   const headquartersBridgeUrl=headquartersOrigin+'/insurance-session-bridge.html?v=96';
 
+  function requestHeadquartersDrive(source,challenge) {
+    if(!source||source.closed)return Promise.resolve({state:'unavailable'});
+    return new Promise(resolve=>{
+      const finish=result=>{
+        clearTimeout(timer);
+        window.removeEventListener('message',receive);
+        resolve(result);
+      };
+      function receive(event) {
+        const data=event.data;
+        if(event.origin!==headquartersOrigin||event.source!==source||
+          data?.type!=='wd-planner-drive-result'||data.challenge!==challenge)return;
+        finish(data);
+      }
+      const timer=setTimeout(()=>finish({state:'unavailable'}),3500);
+      window.addEventListener('message',receive);
+      try {
+        source.postMessage({type:'wd-planner-drive-request',challenge},headquartersOrigin);
+      }catch {
+        finish({state:'unavailable'});
+      }
+    });
+  }
+
   async function connectHeadquarters() {
     if(!supportedOrigin||authHandoff||authenticating||active||!window.supabase?.createClient)return;
     authHandoff=true;
@@ -39895,9 +39919,12 @@ function openDesignProgressModal(){
     frame.src=headquartersBridgeUrl;
     const challenge=crypto.randomUUID();
     const pageUrl=new URL(location.href);
+    const liveDrive=pageUrl.searchParams.get('hqDriveMode')==='live';
+    const source=liveDrive?window.opener:null;
     const fragment=new URLSearchParams(pageUrl.hash.slice(1));
     const driveTicket=fragment.get('hqDriveTicket') || pageUrl.searchParams.get('hqDriveTicket');
-    if(fragment.has('hqDriveTicket') || pageUrl.searchParams.has('hqDriveTicket')){
+    if(liveDrive || fragment.has('hqDriveTicket') || pageUrl.searchParams.has('hqDriveTicket')){
+      pageUrl.searchParams.delete('hqDriveMode');
       fragment.delete('hqDriveTicket');
       pageUrl.hash=fragment.toString();
       pageUrl.searchParams.delete('hqDriveTicket');
@@ -39952,13 +39979,29 @@ function openDesignProgressModal(){
       clearTimeout(timer);
       attempt.closeHeadquartersBridge=stop;
       activate(attempt,user,uid);
-      const driveGrant=result.driveGrant;
+      const direct=liveDrive?await requestHeadquartersDrive(source,challenge):null;
+      if(active!==attempt||invalidated)return;
+      if(direct&&direct.state!=='unavailable'&&source) {
+        byId('dr-admin-main-btn')?.addEventListener('click',function returnToHeadquarters(event){
+          if(active!==attempt||source.closed||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+          event.preventDefault();
+          const headquarters=event.currentTarget.href;
+          source.focus();
+          window.close();
+          setTimeout(()=>{if(!window.closed)location.assign(headquarters);},150);
+        });
+      }
+      const driveGrant=direct?.grant||result.driveGrant;
       const driveScope='https://www.googleapis.com/auth/drive';
       const remaining=Math.floor((driveGrant?.expiresAt-Date.now())/1000);
       const reusable=driveGrant?.scope===driveScope&&typeof driveGrant.access_token==='string'&&
         driveGrant.access_token.length>0&&driveGrant.access_token.length<=16384&&Number.isFinite(remaining)&&remaining>30;
+      const note=direct?.state==='not-connected'
+        ?'본진에서 사용 중인 Drive 권한을 확인하지 못했어요. 본진 상단의 Drive 연결 상태를 확인해 주세요.'
+        :direct?.state==='session-changed'?'본진 로그인 연결이 바뀌었어요. 본진 메뉴에서 설계사허브를 다시 열어 주세요.'
+        :liveDrive?'본진 탭에서 Drive 권한을 받지 못했어요. 본진 메뉴에서 설계사허브를 다시 열어 주세요.':undefined;
       void window.wd09ConnectLoginDrive?.(reusable
-        ?{access_token:driveGrant.access_token,scope:driveScope,expires_in:Math.min(remaining,3600)}:null);
+        ?{access_token:driveGrant.access_token,scope:driveScope,expires_in:Math.min(remaining,3600)}:null,note);
     }catch{
       if(attempt&&active===attempt)leave();
       else await attempt?.client.auth.signOut({scope:'local'}).catch(()=>{});
@@ -40978,9 +41021,9 @@ function wd09MountDriveSetup(connectDrive,home){
       reportFolders();
     });
   }
-  window.wd09ConnectLoginDrive=grant=>{
+  window.wd09ConnectLoginDrive=(grant,note)=>{
     if(typeof grant?.access_token==='string'&&grant.access_token)return connect(grant);
-    message='Drive 권한이 전달되지 않았어요. 로그인한 Google 계정으로 연결해 주세요.';
+    message=note||'Drive 권한이 전달되지 않았어요. 로그인한 Google 계정으로 연결해 주세요.';
     render();
   };
   homeConnect.addEventListener('click',()=>open.click());
