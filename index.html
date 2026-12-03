@@ -9,7 +9,7 @@
 <meta content="no-cache, no-store, must-revalidate" http-equiv="Cache-Control"/>
 <meta content="no-cache" http-equiv="Pragma"/>
 <meta content="0" http-equiv="Expires"/>
-<!-- 설계사허브 운영본 v95 · 본진 Drive 인계 보완 -->
+<!-- 설계사허브 운영본 v96 · 본진 Drive 연결 전달 -->
 <title>설계사허브 · PC · 태블릿 · 모바일</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
 <style>
@@ -39878,7 +39878,7 @@ function openDesignProgressModal(){
   }
 
   const headquartersOrigin='https://admin.wdwave.kr';
-  const headquartersBridgeUrl=headquartersOrigin+'/insurance-session-bridge.html?v=95';
+  const headquartersBridgeUrl=headquartersOrigin+'/insurance-session-bridge.html?v=96';
 
   async function connectHeadquarters() {
     if(!supportedOrigin||authHandoff||authenticating||active||!window.supabase?.createClient)return;
@@ -39895,8 +39895,11 @@ function openDesignProgressModal(){
     frame.src=headquartersBridgeUrl;
     const challenge=crypto.randomUUID();
     const pageUrl=new URL(location.href);
-    const driveTicket=pageUrl.searchParams.get('hqDriveTicket');
-    if(driveTicket){
+    const fragment=new URLSearchParams(pageUrl.hash.slice(1));
+    const driveTicket=fragment.get('hqDriveTicket') || pageUrl.searchParams.get('hqDriveTicket');
+    if(fragment.has('hqDriveTicket') || pageUrl.searchParams.has('hqDriveTicket')){
+      fragment.delete('hqDriveTicket');
+      pageUrl.hash=fragment.toString();
       pageUrl.searchParams.delete('hqDriveTicket');
       history.replaceState(history.state,'',pageUrl.href);
     }
