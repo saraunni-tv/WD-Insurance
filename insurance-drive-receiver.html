@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>설계사허브 Drive 연결 전달</title>
+</head>
+<body>
+<script>
+(() => {
+  'use strict';
+  const plannerOrigin = 'https://pro.wdwave.kr';
+  const hqOrigin = 'https://admin.wdwave.kr';
+  const driveScope = 'https://www.googleapis.com/auth/drive';
+  if (location.origin !== plannerOrigin || window.parent === window) return;
+
+  window.addEventListener('message', function receive(event) {
+    const { type, ticket, sourceSessionId, drive } = event.data || {};
+    if (event.origin !== hqOrigin || event.source !== window.parent ||
+        type !== 'wd-planner-drive-stage' || typeof ticket !== 'string' || !/^[a-f0-9-]{36}$/.test(ticket) ||
+        typeof sourceSessionId !== 'string' || !/^[a-f0-9-]{36}$/.test(sourceSessionId) ||
+        drive?.scope !== driveScope || typeof drive.access_token !== 'string' ||
+        !drive.access_token || drive.access_token.length > 16384 ||
+        !Number.isFinite(drive.expiresAt) || drive.expiresAt <= Date.now() + 30000) return;
+
+    window.removeEventListener('message', receive);
+    let stored = false;
+    try {
+      const key = 'wd-planner-hq-drive-stage';
+      sessionStorage.setItem(key, JSON.stringify({ ticket, sourceSessionId, drive, validUntil: Date.now() + 45000 }));
+      stored = true;
+    } catch {}
+    window.parent.postMessage({ type: 'wd-planner-drive-staged', ticket, stored }, hqOrigin);
+  });
+})();
+</script>
+</body>
+</html>

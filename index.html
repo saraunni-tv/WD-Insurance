@@ -9,7 +9,7 @@
 <meta content="no-cache, no-store, must-revalidate" http-equiv="Cache-Control"/>
 <meta content="no-cache" http-equiv="Pragma"/>
 <meta content="0" http-equiv="Expires"/>
-<!-- 설계사허브 운영본 v93 · Google 로그인 화면 복원 -->
+<!-- 설계사허브 운영본 v94 · 본진 Drive 인계 보완 -->
 <title>설계사허브 · PC · 태블릿 · 모바일</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
 <style>
@@ -39878,7 +39878,28 @@ function openDesignProgressModal(){
   }
 
   const headquartersOrigin='https://admin.wdwave.kr';
-  const headquartersBridgeUrl=headquartersOrigin+'/insurance-session-bridge.html?v=92';
+  const headquartersBridgeUrl=headquartersOrigin+'/insurance-session-bridge.html?v=94';
+
+  function takeHeadquartersDrive(ticket,sourceSessionId) {
+    try{
+      const key='wd-planner-hq-drive-stage';
+      const raw=sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      if(!ticket||!sourceSessionId||!raw)return null;
+      const staged=JSON.parse(raw);
+      if(staged.ticket===ticket&&staged.sourceSessionId===sourceSessionId&&staged.validUntil>Date.now())
+        return staged.drive||null;
+    }catch{}
+    return null;
+  }
+
+  function usableHeadquartersDrive(grant) {
+    const scope='https://www.googleapis.com/auth/drive';
+    if(grant?.scope!==scope||typeof grant.access_token!=='string'||!grant.access_token||
+      grant.access_token.length>16384||!Number.isFinite(grant.expiresAt))return null;
+    const seconds=Math.floor((grant.expiresAt-Date.now())/1000);
+    return seconds>30?{access_token:grant.access_token,scope,expires_in:Math.min(seconds,3600)}:null;
+  }
 
   async function connectHeadquarters() {
     if(!supportedOrigin||authHandoff||authenticating||active||!window.supabase?.createClient)return;
@@ -39895,7 +39916,7 @@ function openDesignProgressModal(){
     frame.src=headquartersBridgeUrl;
     const challenge=crypto.randomUUID();
     const uid='WD23000',config=SUPABASE_CONFIG_BY_UID[uid];
-    let attempt,resolve,invalidated=false;
+    let attempt,resolve,invalidated=false,navigating=false;
     let notice='본진 로그인 연결을 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
     const reply=new Promise(done=>{resolve=done;});
     const timer=setTimeout(()=>resolve({state:'unavailable'}),16000);
@@ -39942,23 +39963,27 @@ function openDesignProgressModal(){
         !await sameOwner(user,config)||invalidated)throw new Error(messages.account);
       clearTimeout(timer);
       attempt.closeHeadquartersBridge=stop;
-      activate(attempt,user,uid);
-      const driveGrant=result.driveGrant;
-      const driveScope='https://www.googleapis.com/auth/drive';
-      if(driveGrant?.scope===driveScope&&typeof driveGrant.access_token==='string'&&
-        driveGrant.access_token.length>0&&driveGrant.access_token.length<=16384&&Number.isFinite(driveGrant.expiresAt)){
-        const remaining=Math.floor((driveGrant.expiresAt-Date.now())/1000);
-        if(remaining>30)void window.wd09ConnectLoginDrive?.({
-          access_token:driveGrant.access_token,scope:driveScope,expires_in:Math.min(remaining,3600)
-        });
+      const pageUrl=new URL(location.href);
+      const stagedTicket=pageUrl.searchParams.get('hqDrive');
+      const staged=takeHeadquartersDrive(stagedTicket,result.sourceSessionId);
+      const grant=usableHeadquartersDrive(result.driveGrant)||usableHeadquartersDrive(staged);
+      if(!grant&&!stagedTicket){
+        navigating=true;
+        stop();
+        location.replace(headquartersBridgeUrl+'&stageDrive=1');
+        void attempt.client.auth.signOut({scope:'local'}).catch(()=>{});
+        return;
       }
+      activate(attempt,user,uid);
+      if(grant)void window.wd09ConnectLoginDrive?.(grant);
+      else void window.wd09ConnectLoginDrive?.(null);
     }catch{
       if(attempt&&active===attempt)leave();
       else await attempt?.client.auth.signOut({scope:'local'}).catch(()=>{});
     }finally{
       authHandoff=false;
       loading.hidden=true;
-      if(!attempt||active!==attempt){
+      if(!navigating&&(!attempt||active!==attempt)){
         stop();
         screen.hidden=false;
         renderGoogle(notice);
