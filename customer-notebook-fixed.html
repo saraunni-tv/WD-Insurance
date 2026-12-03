@@ -1,0 +1,355 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>고객수첩</title>
+<style>*{box-sizing:border-box}body{margin:0;font:16px/1.65 system-ui;color:#39294c}p{margin:20vh auto;padding:24px;max-width:480px}iframe{display:block;width:100%;height:100dvh;border:0}body.planner-view{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}.planner-view iframe{flex:1;min-height:0;height:auto}.share-bar{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:8px max(14px,calc((100% - 560px) / 2));background:#fff;border-bottom:1px solid #e4deeb}.share-bar span{color:#475448;font-size:12px}.share-bar button{font:600 14px/1.4 system-ui;white-space:nowrap;border:0;border-radius:9px;background:#54328a;color:#fff;padding:10px 16px;cursor:pointer}.share-bar{flex-wrap:wrap}.share-bar input{flex:1 0 100%;min-width:0;padding:9px 12px;border:1px solid #d9cde4;border-radius:8px;background:#fff;color:#39294c;font:14px system-ui}.share-bar button:focus-visible{outline:3px solid #a88dc9;outline-offset:2px}</style>
+<p role="status">고객수첩을 열고 있어요.</p><script>
+function isCompactNotebook(view){
+  return view?.body?.dataset.notebookLayout==='compact'||
+    view?.querySelector('main[data-notebook-layout]')?.dataset?.notebookLayout==='compact';
+}
+
+const notebookCardUrls=Object.freeze({
+  WD23000:'https://insurance.wdwave.kr/card/cyk/',
+  WD26002:'https://insurance.wdwave.kr/card/hm/'
+});
+
+function connectNotebookCard(snapshot,owner){
+  const address=notebookCardUrls[owner];
+  if(!address)return;
+  const services=snapshot.querySelector('.n-services');
+  const existing=services?.querySelector('.n-card')?.closest('.n-tile')||
+    snapshot.querySelector('a[href^="https://insurance.wdwave.kr/card/"]');
+  const link=existing?.localName==='a'?existing:document.createElement('a');
+  link.href=address;
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+
+  if(existing&&services?.contains(existing)){
+    link.className='n-tile';
+    const title=existing.querySelector(':scope > span:nth-child(2)');
+    if(title)title.textContent='담당 설계사 명함';
+    if(link!==existing){
+      link.append(...existing.childNodes);
+      existing.replaceWith(link);
+    }
+    if(!link.textContent.trim())link.textContent='담당 설계사 명함';
+    return;
+  }
+  if(link===existing)return;
+  link.textContent='담당 설계사 명함 보기';
+  if(services){
+    link.className='n-tile';
+    services.append(link);
+    return;
+  }
+  link.style.cssText='display:block;width:fit-content;max-width:calc(100% - 32px);margin:20px auto;padding:11px 16px;border:1px solid #ded4ea;border-radius:10px;background:#fff;color:#54328a;text-decoration:none;font-weight:700;text-align:center';
+  const footer=document.createElement('footer');
+  footer.append(link);
+  (snapshot.querySelector('main')||snapshot).append(footer);
+}
+
+function formatNotebookTable(snapshot){
+  const table=snapshot.querySelector('#panel-policies .n-table');
+  if(!table)return;
+  const heading=table.querySelector('thead th:last-child');
+  if(heading)heading.textContent='보험료';
+  for(const insurer of table.querySelectorAll('tbody tr[data-policy] td:first-child')){
+    if(insurer.firstElementChild)continue;
+    const label=document.createElement('span');
+    label.textContent=insurer.textContent;
+    insurer.replaceChildren(label);
+  }
+  for(const fee of table.querySelectorAll('tbody tr[data-policy] .n-fee')){
+    const label=fee.querySelector('span');
+    const value=label?.textContent.trim();
+    if(!value)continue;
+    const amount=/^(?:[월연]\s*)?(\d[\d,]*)원$/.exec(value);
+    if(amount||value==='보험료 미제공'){
+      fee.setAttribute('aria-label',value);
+      label.textContent=amount?amount[1]+'원':'—';
+    }
+  }
+  const style=document.createElement('style');
+  style.textContent=".n-table th:first-child{width:33%}\n.n-table th:last-child{width:25%;padding-right:15px}\n.n-table tr[data-policy] td:first-child{letter-spacing:-.025em;overflow-wrap:normal;word-break:keep-all}\n.n-table tr[data-policy] td:first-child span{overflow-wrap:anywhere}\n.n-table .n-fee{padding-left:5px;padding-right:15px;white-space:nowrap;font-size:.93em}\n.n-table .n-fee span{display:block;overflow-wrap:anywhere;white-space:normal}\n.n-table .n-fee:after{right:5px}\n";
+  snapshot.append(style);
+}
+
+function bindCompactNotebook(view){
+  if(!isCompactNotebook(view)||view.body.dataset.notebookBound)return;
+  if(view.documentElement)view.documentElement.lang='ko';
+  view.body.dataset.notebookBound='1';
+  const tabs=Array.from(view.querySelectorAll('[data-notebook-tab]'));
+  const mark=current=>{
+    for(const item of tabs)item.setAttribute('aria-current',item===current?'location':'false');
+  };
+  if(tabs.length)mark(tabs[0]);
+  const win=view.defaultView;
+  let clicked=false;
+  if(win&&tabs.length){
+    const sections=tabs.map(link=>view.getElementById(link.getAttribute('aria-controls')));
+    const track=()=>{
+      if(clicked)return;
+      const edge=tabs[0].parentElement.getBoundingClientRect().bottom+16;
+      let active=0;
+      sections.forEach((section,i)=>{if(section&&section.getBoundingClientRect().top<=edge)active=i;});
+      if(win.scrollY>0&&Math.ceil(win.scrollY+win.innerHeight)>=view.documentElement.scrollHeight)active=tabs.length-1;
+      mark(tabs[active]);
+    };
+    for(const event of ['wheel','touchmove','pointerdown','keydown'])win.addEventListener(event,()=>{clicked=false;},{passive:true});
+    win.addEventListener('scroll',track,{passive:true});
+    win.requestAnimationFrame(track);
+  }
+  for(const link of tabs){
+    link.addEventListener('click',event=>{
+      const target=view.getElementById(link.getAttribute('aria-controls'));
+      if(!target)return;
+      event.preventDefault();
+      clicked=true;
+      mark(link);
+      target.setAttribute('tabindex','-1');
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+    });
+  }
+  for(const row of view.querySelectorAll('[data-policy]')){
+    const dialog=view.getElementById(row.dataset.policy);
+    const trigger=row.querySelector('button');
+    if(!dialog||!trigger)continue;
+    row.addEventListener('click',()=>{if(!dialog.open)dialog.showModal();});
+    dialog.querySelector('[data-notebook-close]')?.addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('close',()=>trigger.focus({preventScroll:true}));
+  }
+}
+
+function notebookPdfFilename(value){
+  const name=String(value||'').replace(/[\u0000-\u001f\u007f-\u009f<>:"/\\|?*]/g,'_').trim();
+  return (name.replace(/\.pdf$/i,'').trim().slice(0,90)||'보험자료')+'.pdf';
+}
+function bindCompactNotebookFiles(view,readFile,current=()=>true,requestDownload){
+  if(!view)return;
+  for(const control of view.querySelectorAll('[data-notebook-action],button[data-notebook-pdf]')){
+    const action=control.dataset.notebookAction||'download';
+    if(action==='share'){control.remove();continue;}
+    control.onclick=async()=>{
+      if(control.disabled||!current())return;
+      const status=control.closest('dialog')?.querySelector('[role=status]')||
+        control.closest('section')?.querySelector('[role=status]');
+      const message=text=>{if(status&&current())status.textContent=text;};
+      const popup=action==='view'?view.defaultView.open('about:blank','_blank'):null;
+      if(action==='view'&&!popup){message('팝업을 허용하거나 다운로드를 이용해 주세요.');return;}
+      if(popup)popup.opener=null;
+      const caption=control.textContent;
+      control.disabled=true;
+      control.textContent='PDF 준비 중…';
+      message('');
+      try{
+        let href=action==='download'&&requestDownload?await requestDownload(control):'';
+        if(!current()){popup?.close();return;}
+        let name=notebookPdfFilename(control.dataset.filename);
+        let objectUrl='';
+        if(!href){
+          const result=await readFile(control);
+          if(!current()){popup?.close();return;}
+          if(!result?.blob||await result.blob.slice(0,5).text()!=='%PDF-')throw Error();
+          name=notebookPdfFilename(result.name);
+          objectUrl=URL.createObjectURL(new Blob([result.blob],{type:'application/pdf'}));
+          href=objectUrl;
+        }
+        if(popup){
+          popup.location.replace(href);
+          setTimeout(()=>URL.revokeObjectURL(objectUrl),120000);
+          return;
+        }
+
+        const link=view.createElement('a');
+        link.href=href;
+        link.textContent='PDF 다운로드';
+        link.className=control.className;
+        link.referrerPolicy='no-referrer';
+        if(objectUrl)link.download=name;
+        else{link.target='_blank';link.rel='noopener noreferrer';}
+        control.after(link);
+        control.hidden=true;
+        const reset=()=>{
+          link.remove();
+          control.hidden=false;
+          if(objectUrl)URL.revokeObjectURL(objectUrl);
+        };
+        setTimeout(reset,objectUrl?120000:150000);
+
+        // Use the top-level download context. The real link remains available
+        // for a tap on browsers that wait for a fresh user gesture.
+        if(navigator.userActivation?.isActive!==false){
+          const start=document.createElement('a');
+          start.href=href;start.referrerPolicy='no-referrer';
+          if(objectUrl)start.download=name;
+          document.body.append(start);start.click();start.remove();
+          message('파일이 내려받아지지 않으면 PDF 다운로드를 눌러 주세요.');
+        }else{
+          message('PDF가 준비됐어요. PDF 다운로드를 눌러 주세요.');
+          link.focus({preventScroll:true});
+        }
+      }catch{
+        popup?.close();
+        message('PDF를 내려받지 못했어요. 잠시 후 다시 시도해 주세요.');
+        if(!status)control.title='PDF를 내려받지 못했어요. 잠시 후 다시 시도해 주세요.';
+      }finally{
+        control.textContent=caption;
+        control.disabled=false;
+      }
+    };
+  }
+}
+
+// wd-fixed-notebook-v1 · wd-fixed-notebook-gzip-v1
+  async function notebookContent(buffer){
+    const bytes=new Uint8Array(buffer);
+    if(bytes[0]!==0x1f||bytes[1]!==0x8b)return new TextDecoder().decode(bytes);
+    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const reader=stream.getReader(),decoder=new TextDecoder();
+    const parts=[];
+    let total=0;
+    try {
+      while(true){
+        const {value,done}=await reader.read();
+        if(done)break;
+        total+=value.byteLength;
+        if(total>64*1024*1024)throw Error();
+        parts.push(decoder.decode(value,{stream:true}));
+      }
+      parts.push(decoder.decode());
+      return parts.join('');
+    }finally{await reader.cancel();}
+  }
+
+function plannerShareBar(){
+  const bar=document.createElement('div'),button=document.createElement('button'),status=document.createElement('span');
+  const manual=document.createElement('input');
+  const url=new URL(location.href);
+  url.search='';
+  const isShort=url.hash.startsWith('#s');
+  const shareUrl=isShort?new URL('n.html',url):url;
+  shareUrl.hash=url.hash;
+  const link=shareUrl.href;
+
+  bar.className='share-bar';
+  button.type='button';button.textContent='고객수첩 링크 복사';
+  status.setAttribute('role','status');
+  manual.type='text';manual.readOnly=true;manual.hidden=true;
+  manual.setAttribute('aria-label','고객수첩 링크');
+  bar.append(status,button,manual);
+
+  button.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(link);
+      manual.hidden=true;manual.value='';
+      status.textContent=isShort?'고객수첩 짧은 링크를 복사했어요.':'고객수첩 링크를 복사했어요.';
+      button.textContent='✓ 링크 복사 완료';
+    }catch{
+      manual.value=link;manual.hidden=false;manual.focus();manual.select();
+      status.textContent='선택된 주소를 복사해 주세요.';
+      button.textContent='고객수첩 링크 복사';
+    }
+  };
+  return bar;
+}
+
+(async()=>{
+  if(!location.hash&&new URLSearchParams(location.search).has('preview')){
+    document.documentElement.dataset.previewReady='1';
+    document.querySelector('p').textContent='설계사 화면에서 고객수첩을 준비합니다.';
+    return;
+  }
+  const projects={WD23000:'tiwgzmmizmkbvbyfgmyw',WD26002:'zkgvcxyrrtdnsxukihdv'};
+  try {
+    const fragment=location.hash.slice(1);
+    let owner,customer,token,raw;
+    if(fragment.startsWith('s')){
+      const match=/^s([0-3])([A-Za-z0-9_-]{22})([A-Za-z0-9_-]{1,80})$/.exec(fragment);
+      if(!match)throw Error();
+      const flags=Number(match[1]);
+      owner=['WD23000','WD26002'][flags%2];
+      customer=match[3];
+      if(flags<2){
+        const number=parseInt(customer,36);
+        if(!Number.isSafeInteger(number)||number<0||String(number).length>15||number.toString(36)!==customer)throw Error();
+        customer=String(number);
+      }
+      const bytes=atob(match[2].replaceAll('-','+').replaceAll('_','/')+'==');
+      if(btoa(bytes).slice(0,22).replaceAll('+','-').replaceAll('/','_')!==match[2])throw Error();
+      const code=Array.from(bytes,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+      const response=await fetch('https://'+projects[owner]+'.supabase.co/functions/v1/fixed-notebook?op=resolve',{
+        method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({owner,customer,code})});
+      if(!response.ok)throw Error();
+      ({token,key:raw}=await response.json());
+    }else if(fragment.startsWith('v2.')){
+      const encoded=fragment.slice(3);
+      if(!/^[A-Za-z0-9_-]{88,194}$/.test(encoded))throw Error();
+      const payload=atob(encoded.replaceAll('-','+').replaceAll('_','/'));
+      owner=['WD23000','WD26002'][payload.charCodeAt(0)];
+      customer=payload.slice(65);
+      const hex=part=>Array.from(part,byte=>byte.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+      token=hex(payload.slice(1,33));raw=hex(payload.slice(33,65));
+    }else{
+      const params=new URLSearchParams(fragment);
+      owner=params.get('o');customer=params.get('c');token=params.get('t');raw=params.get('k');
+    }
+    if(!Object.hasOwn(projects,owner)||!/^[a-zA-Z0-9_-]{1,80}$/.test(customer||'')||!/^[a-f0-9]{64}$/.test(token||'')||!/^[0-9a-f]{64}$/.test(raw||'')) throw Error();
+    const endpoint='https://'+projects[owner]+'.supabase.co/functions/v1/fixed-notebook';
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({owner,customer,token})});
+    if(!response.ok) throw Error();
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    const key=await crypto.subtle.importKey('raw',Uint8Array.from(raw.match(/../g),s=>parseInt(s,16)),'AES-GCM',false,['decrypt']);
+    const decrypt=bytes=>crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
+    const plain=await decrypt(bytes);
+    const snapshot=document.createElement('template');
+    snapshot.innerHTML=await notebookContent(plain);
+    for(const element of snapshot.content.querySelectorAll('script,base,iframe,object,embed,meta[http-equiv]'))element.remove();
+    connectNotebookCard(snapshot.content,owner);
+    formatNotebookTable(snapshot.content);
+    for(const control of snapshot.content.querySelectorAll('[data-notebook-action="share"]'))control.remove();
+    const downloadStyle=document.createElement('style');
+    downloadStyle.textContent='a.n-action{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}[data-notebook-action][hidden],button[data-notebook-pdf][hidden]{display:none!important}';
+    snapshot.content.append(downloadStyle);
+    const frame=document.createElement('iframe');frame.title='고객수첩';frame.allow='web-share';frame.setAttribute('sandbox','allow-same-origin allow-downloads allow-popups allow-popups-to-escape-sandbox');
+    frame.srcdoc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src '+ "'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'" +'"><meta name="referrer" content="no-referrer">'+snapshot.innerHTML;
+    frame.addEventListener('load',()=>{
+      const view=frame.contentDocument;
+      const release=view?.querySelector('meta[name="wd-notebook-revision"]')?.content;
+      bindCompactNotebook(view);
+      if(!view||!/^[a-f0-9]{32}$/.test(release||''))return;
+      function pdfInfo(button){
+        const doc=button.dataset.notebookPdf,parts=Number(button.dataset.parts);
+        if(!/^(?:0|[1-9][0-9]{0,3})$/.test(doc||'')||!Number.isSafeInteger(parts)||parts<1||parts>10000)throw Error();
+        return {owner,customer,token,release,doc,parts,filename:notebookPdfFilename(button.dataset.filename)};
+      }
+      bindCompactNotebookFiles(view,async button=>{
+        const info=pdfInfo(button),data=[];
+        for(let part=0;part<info.parts;part++){
+          const response=await fetch(endpoint+'?op=read-part',{
+            method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+            body:JSON.stringify({owner,customer,token,release,doc:info.doc,part:String(part)})
+          });
+          if(!response.ok)throw Error();
+          data.push(await decrypt(new Uint8Array(await response.arrayBuffer())));
+        }
+        return {blob:new Blob(data,{type:'application/pdf'}),name:info.filename};
+      },()=>frame.isConnected,async button=>{
+        const info=pdfInfo(button);
+        try{
+          const response=await fetch(endpoint+'?op=download-ticket',{
+            method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(info),
+            referrerPolicy:'no-referrer'
+          });
+          if(!response.ok)return '';
+          const {ticket}=await response.json();
+          if(typeof ticket!=='string'||!/^[a-zA-Z0-9_-]{40,4096}$/.test(ticket))return '';
+          return endpoint+'?'+new URLSearchParams({op:'download',ticket});
+        }catch{return '';}
+      });
+    },{once:true});
+    if(window.name==='wd-notebook-planner-view' && new URLSearchParams(location.search).get('share')==='1'){
+      document.body.classList.add('planner-view');
+      document.body.replaceChildren(plannerShareBar(),frame);
+    }else document.body.replaceChildren(frame);
+  } catch {document.querySelector('p').textContent='고객수첩을 열 수 없어요. 네트워크 연결을 확인한 뒤 다시 열거나 담당 설계사에게 문의해 주세요.';}
+})();
+</script></html>
