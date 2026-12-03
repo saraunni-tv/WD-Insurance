@@ -4,12 +4,12 @@
 <head><script>for(const t of [Element,DocumentFragment,Document])if(!t.prototype.replaceChildren)t.prototype.replaceChildren=function(...n){this.textContent="";this.append(...n)};if(!Object.hasOwn)Object.hasOwn=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);if(!Array.prototype.at)Object.defineProperty(Array.prototype,'at',{value:function(n){return this[n<0?this.length+n:n]}});if(!String.prototype.replaceAll)String.prototype.replaceAll=function(a,b){return a instanceof RegExp?this.replace(a,b):this.split(a).join(b)};</script>
 <meta charset="utf-8"/>
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0 https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js blob: data:; style-src 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https://upload.wikimedia.org/wikipedia/commons/4/44/Meritz_Logo.svg https://www.gstatic.com/images/branding/productlogos/drive_2026/v2/web-64dp/logo_drive_2026_color_2x_web_64dp.png; connect-src 'self' https://insurance.wdwave.kr/card/ https://accounts.google.com/gsi/ https://openidconnect.googleapis.com/v1/userinfo https://www.googleapis.com https://tasks.googleapis.com https://sheets.googleapis.com https://tiwgzmmizmkbvbyfgmyw.supabase.co https://zkgvcxyrrtdnsxukihdv.supabase.co blob: data:; frame-src https://accounts.google.com/gsi/ https://postcode.map.kakao.com blob: 'self' data:; form-action 'none'; base-uri 'none'; worker-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js https://accounts.google.com/gsi/client https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0 https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js blob: data:; style-src 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https://upload.wikimedia.org/wikipedia/commons/4/44/Meritz_Logo.svg https://www.gstatic.com/images/branding/productlogos/drive_2026/v2/web-64dp/logo_drive_2026_color_2x_web_64dp.png; connect-src 'self' https://insurance.wdwave.kr/card/ https://accounts.google.com/gsi/ https://openidconnect.googleapis.com/v1/userinfo https://www.googleapis.com https://tasks.googleapis.com https://sheets.googleapis.com https://tiwgzmmizmkbvbyfgmyw.supabase.co https://zkgvcxyrrtdnsxukihdv.supabase.co blob: data:; frame-src https://accounts.google.com/gsi/ https://postcode.map.kakao.com https://admin.wdwave.kr/insurance-session-bridge.html blob: 'self' data:; form-action 'none'; base-uri 'none'; worker-src blob:">
 <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
 <meta content="no-cache, no-store, must-revalidate" http-equiv="Cache-Control"/>
 <meta content="no-cache" http-equiv="Pragma"/>
 <meta content="0" http-equiv="Expires"/>
-<!-- 설계사허브 운영본 v90 -->
+<!-- 설계사허브 운영본 v91 · 본진 로그인 연결 -->
 <title>설계사허브 · PC · 태블릿 · 모바일</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
 <style>
@@ -12723,6 +12723,7 @@ const wdTest09Storage = (() => {
         <p>안전하고 편리한 디지털 보험 업무실에 오신 것을 환영합니다.</p>
       </div>
       <div class="wd09-auth-form">
+        <button type="button" id="wd09-hq-owner-login" class="wd09-google-login" hidden>지점장 · 본진 로그인</button>
         <button type="button" id="wd09-google-login" class="wd09-google-login" hidden>
           <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 48 48">
             <path fill="#4285F4" d="M43.61 24.46c0-1.36-.12-2.66-.35-3.91H24v7.4h11a9.4 9.4 0 0 1-4.08 6.17v5.13h6.61c3.86-3.55 6.08-8.78 6.08-14.79z"/>
@@ -12730,7 +12731,7 @@ const wdTest09Storage = (() => {
             <path fill="#FBBC05" d="M12.56 27.46a12 12 0 0 1 0-6.92v-5.29H5.74a20 20 0 0 0 0 17.5l6.82-5.29z"/>
             <path fill="#EA4335" d="M24 12.12c3 0 5.68 1.03 7.8 3.05l5.85-5.85C34.11 6.02 29.5 4 24 4A20 20 0 0 0 5.74 15.25l6.82 5.29C14.17 15.71 18.68 12.12 24 12.12z"/>
           </svg>
-          <span>Google 계정으로 로그인</span>
+          <span>설계사 Google 로그인</span>
         </button>
         <p class="wd09-auth-feedback" id="wd09-auth-feedback" role="status"></p>
 
@@ -39759,6 +39760,7 @@ function openDesignProgressModal(){
     window.wd09DriveReset?.();
     app.style.display = 'none';
     if (old) {
+      old.closeHeadquartersBridge?.();
       old.verified = false;
       Promise.race([
         old.client.auth.signOut({scope:'local'}).catch(()=>{}),
@@ -39876,64 +39878,90 @@ function openDesignProgressModal(){
     }
   }
 
-  function startHqHandoff() {
-    if(location.origin!=='https://pro.wdwave.kr'||!window.opener||
-      new URLSearchParams(location.search).get('from')!=='wdhq-google')return false;
-    const parent=window.opener;
-    const parentOrigin='https://admin.wdwave.kr';
-    const challenge=crypto.randomUUID();
+  const headquartersOrigin='https://admin.wdwave.kr';
+  const headquartersBridgeUrl=headquartersOrigin+'/insurance-session-bridge.html';
+
+  async function connectHeadquarters({openOnMissing=false}={}) {
+    if(!supportedOrigin||authHandoff||authenticating||active||!window.supabase?.createClient)return;
     authHandoff=true;
     screen.hidden=true;
-    byId('wd09-handoff-loading').hidden=false;
-    const finish=()=>{
-      authHandoff=false;
-      byId('wd09-handoff-loading').hidden=true;
+    const loading=byId('wd09-handoff-loading');
+    loading.hidden=false;
+
+    const frame=document.createElement('iframe');
+    frame.hidden=true;
+    frame.title='본진과 로그인 연결';
+    frame.referrerPolicy='no-referrer';
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+    frame.src=headquartersBridgeUrl;
+    const challenge=crypto.randomUUID();
+    const uid='WD23000',config=SUPABASE_CONFIG_BY_UID[uid];
+    let attempt,resolve,invalidated=false,proceedToHeadquarters=false;
+    let notice='본진 로그인 연결을 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+    const reply=new Promise(done=>{resolve=done;});
+    const timer=setTimeout(()=>resolve({state:'unavailable'}),16000);
+    const stop=()=>{
+      clearTimeout(timer);
       window.removeEventListener('message',receive);
-      clearTimeout(timeout);
-      window.opener=null;
+      frame.remove();
     };
-    const fallback=()=>{
-      finish();
-      screen.hidden=false;
-      status.textContent='Google 계정으로 설계사허브에 접속해 주세요.';
-      void renderGoogle();
-    };
-    const timeout=setTimeout(fallback,7000);
-    async function receive(event){
+    function receive(event) {
       const data=event.data;
-      if(event.origin!==parentOrigin||event.source!==parent||data?.type!=='wd-insurance:owner-proof'||
-        data.challenge!==challenge||typeof data.token!=='string'||!authHandoff)return;
-      window.removeEventListener('message',receive);
-      clearTimeout(timeout);
-      const uid='WD23000';
-      const config=SUPABASE_CONFIG_BY_UID[uid];
-      const attempt=createAttempt(config,uid);
-      try{
-        const response=await fetch(config.url+'/functions/v1/wd09-hq-google-session',{
-          method:'POST',headers:{apikey:config.key,'Content-Type':'application/json'},
-          body:JSON.stringify({hq_access_token:data.token}),cache:'no-store',credentials:'omit',
-          redirect:'error',signal:AbortSignal.timeout(10000)
-        });
-        if(!response.ok)throw new Error(messages.failure);
-        const {access_token,refresh_token}=await response.json();
-        if(!access_token||!refresh_token)throw new Error(messages.failure);
-        const login=await attempt.client.auth.setSession({access_token,refresh_token});
-        const verified=await attempt.client.auth.getUser();
-        if(login.error||verified.error||login.data?.user?.id!==verified.data?.user?.id||
-          !await googleIdentityMatches(verified.data?.user,uid))throw new Error(messages.account);
-        finish();
-        activate(attempt,verified.data.user,uid);
-      }catch{
-        await attempt.client.auth.signOut({scope:'local'}).catch(()=>{});
-        if(active===attempt)leave();else fallback();
+      if(event.origin!==headquartersOrigin||event.source!==frame.contentWindow||
+        data?.type!=='wd-planner-hq-result'||data.challenge!==challenge)return;
+      if(data.state==='ended'){
+        invalidated=true;
+        resolve(data);
+        stop();
+        if(attempt&&active===attempt)leave();
+        return;
       }
+      if(['ready','hq-login','unavailable'].includes(data.state))resolve(data);
     }
     window.addEventListener('message',receive);
-    parent.postMessage({type:'wd-insurance:ready',challenge},parentOrigin);
-    return true;
+    frame.addEventListener('load',()=>{
+      frame.contentWindow?.postMessage({type:'wd-planner-hq-request',challenge},headquartersOrigin);
+    },{once:true});
+
+    try{
+      document.body.append(frame);
+      const result=await reply;
+      if(result.state==='hq-login'){
+        proceedToHeadquarters=openOnMissing;
+        notice='본진의 지점장 Google 로그인부터 해 주세요.';
+        return;
+      }
+      const access_token=result.session?.access_token;
+      const refresh_token=result.session?.refresh_token;
+      if(invalidated||result.state!=='ready'||typeof access_token!=='string'||!access_token||
+        typeof refresh_token!=='string'||!refresh_token)return;
+
+      attempt=createAttempt(config,uid);
+      const login=await attempt.client.auth.setSession({access_token,refresh_token});
+      const verified=await attempt.client.auth.getUser();
+      const user=verified.data?.user;
+      if(login.error||verified.error||login.data?.user?.id!==user?.id||
+        !await sameOwner(user,config)||invalidated)throw new Error(messages.account);
+      clearTimeout(timer);
+      attempt.closeHeadquartersBridge=stop;
+      activate(attempt,user,uid);
+    }catch{
+      if(attempt&&active===attempt)leave();
+      else await attempt?.client.auth.signOut({scope:'local'}).catch(()=>{});
+    }finally{
+      authHandoff=false;
+      loading.hidden=true;
+      if(!attempt||active!==attempt){
+        stop();
+        screen.hidden=false;
+        if(proceedToHeadquarters)location.assign(headquartersOrigin+'/');
+        else renderGoogle(notice);
+      }
+    }
   }
 
   const button=byId('wd09-google-login');
+  const headquartersButton=byId('wd09-hq-owner-login');
   const supportedOrigin=location.origin==='https://pro.wdwave.kr'&&
     (location.pathname==='/'||location.pathname==='/index.html');
   const googleEmailHashes=Object.freeze({'WD23000': 'a37ec1583d4030b725fefd2fe3a99d8f49886dacde14206475afbae120cd5b22', 'WD26002': '50b28062e1c927740c57812e0a42d1e89a8edc75bcd01284ec9b1a491b703578'});
@@ -39956,14 +39984,6 @@ function openDesignProgressModal(){
       await fingerprint(user.email)===config.emailHash;
   }
 
-  async function googleIdentityMatches(user,uid) {
-    if(!await sameOwner(user,SUPABASE_CONFIG_BY_UID[uid]))return false;
-    for(const {provider,identity_data:claims} of user.identities||[]){
-      if(provider==='google'&&claims?.email_verified===true&&
-        await fingerprint(claims.email)===googleEmailHashes[uid])return true;
-    }
-    return false;
-  }
 
   function activate(attempt,user,uid,googleEmail) {
     attempt.verified=true;
@@ -40044,6 +40064,7 @@ function openDesignProgressModal(){
 
   function renderGoogle(message='') {
     button.hidden=false;
+    headquartersButton.hidden=!supportedOrigin;
     status.textContent=message;
     if(!supportedOrigin||!window.supabase?.createClient||!crypto.subtle){
       button.disabled=true;
@@ -40079,8 +40100,14 @@ function openDesignProgressModal(){
     }
   });
 
+  headquartersButton.addEventListener('click',()=>void connectHeadquarters({openOnMissing:true}));
   function startLogin(){
-    if(!startHqHandoff())void tryHeadquartersTestLogin().then(connected=>{
+    const from=new URLSearchParams(location.search).get('from');
+    if(supportedOrigin&&!history.state?.wd09SignedOut&&(from==='wdhq'||from==='wdhq-google')&&window.supabase?.createClient){
+      void connectHeadquarters();
+      return;
+    }
+    void tryHeadquartersTestLogin().then(connected=>{
       if(!connected)renderGoogle(hqLoginNotice);
     });
   }
