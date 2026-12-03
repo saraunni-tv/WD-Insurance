@@ -39878,7 +39878,7 @@ function openDesignProgressModal(){
   }
 
   const headquartersOrigin='https://admin.wdwave.kr';
-  const headquartersBridgeUrl=headquartersOrigin+'/insurance-session-bridge.html?v=96';
+  const headquartersBridgeUrl=headquartersOrigin+'/insurance-session-bridge.html?v=home1';
 
   function requestHeadquartersDrive(source,challenge) {
     if(!source||source.closed)return Promise.resolve({state:'unavailable'});
@@ -39919,7 +39919,7 @@ function openDesignProgressModal(){
     frame.src=headquartersBridgeUrl;
     const challenge=crypto.randomUUID();
     const pageUrl=new URL(location.href);
-    const liveDrive=pageUrl.searchParams.get('hqDriveMode')==='live';
+    const liveDrive=pageUrl.searchParams.get('hqDriveMode')==='live'||(history.state?.wd09HqOpener===true&&!!window.opener);
     const source=liveDrive?window.opener:null;
     const fragment=new URLSearchParams(pageUrl.hash.slice(1));
     const driveTicket=fragment.get('hqDriveTicket') || pageUrl.searchParams.get('hqDriveTicket');
@@ -39928,7 +39928,7 @@ function openDesignProgressModal(){
       fragment.delete('hqDriveTicket');
       pageUrl.hash=fragment.toString();
       pageUrl.searchParams.delete('hqDriveTicket');
-      history.replaceState(history.state,'',pageUrl.href);
+      history.replaceState({...history.state,wd09HqOpener:!!source},'',pageUrl.href);
     }
     const uid='WD23000',config=SUPABASE_CONFIG_BY_UID[uid];
     let attempt,resolve,invalidated=false;
@@ -39992,6 +39992,11 @@ function openDesignProgressModal(){
         });
       }
       const driveGrant=direct?.grant||result.driveGrant;
+      const homeGrant=driveGrant?.home||result.driveGrant?.home;
+      const validHome=typeof homeGrant?.token==='string'&&homeGrant.token.length>0&&homeGrant.token.length<=16384&&
+        Number.isFinite(homeGrant.expiresAt)&&homeGrant.expiresAt>Date.now()+30000&&Array.isArray(homeGrant.scopes);
+      const homeScopes=validHome?['https://www.googleapis.com/auth/calendar.readonly','https://www.googleapis.com/auth/tasks']
+        .filter(scope=>homeGrant.scopes.includes(scope)):[];
       const driveScope='https://www.googleapis.com/auth/drive';
       const remaining=Math.floor((driveGrant?.expiresAt-Date.now())/1000);
       const reusable=driveGrant?.scope===driveScope&&typeof driveGrant.access_token==='string'&&
@@ -40001,7 +40006,8 @@ function openDesignProgressModal(){
         :direct?.state==='session-changed'?'본진 로그인 연결이 바뀌었어요. 본진 메뉴에서 설계사허브를 다시 열어 주세요.'
         :liveDrive?'본진 탭에서 Drive 권한을 받지 못했어요. 본진 메뉴에서 설계사허브를 다시 열어 주세요.':undefined;
       void window.wd09ConnectLoginDrive?.(reusable
-        ?{access_token:driveGrant.access_token,scope:driveScope,expires_in:Math.min(remaining,3600)}:null,note);
+        ?{access_token:driveGrant.access_token,scope:[driveScope,...homeScopes].join(' '),
+          homeToken:homeScopes.length?homeGrant.token:null,expires_in:Math.min(remaining,3600)}:null,note);
     }catch{
       if(attempt&&active===attempt)leave();
       else await attempt?.client.auth.signOut({scope:'local'}).catch(()=>{});
@@ -40938,13 +40944,10 @@ function wd09MountDriveSetup(connectDrive,home){
     const missingHome=ready&&(!session?.homeSession?.hasCalendar||!session?.homeSession?.hasTasks);
     open.textContent=ready?'Drive 연결됨':session?'Drive 설정':'Drive 연결';
     open.dataset.connected=String(ready);
-    homeNotice.hidden=ready&&!missingHome;
-    homeTitle.textContent=missingHome?'Google 캘린더·할 일 연결을 확인해 주세요'
-      :session?'Google Drive 설정을 완료해 주세요':'Google Drive를 연결해 주세요';
-    homeDescription.textContent=missingHome
-      ?'설정을 열어 내 Google 캘린더와 할 일에 필요한 권한을 허용해 주세요.'
-      :!session&&message&&message!==connectMessage?message
-        :'고객자료와 청구서류를 저장하고 월간영업자료를 확인할 수 있어요.';
+    homeNotice.hidden=ready;
+    homeTitle.textContent=session?'Google Drive 설정을 완료해 주세요':'Google Drive를 연결해 주세요';
+    homeDescription.textContent=!session&&message&&message!==connectMessage?message
+      :'고객자료와 청구서류를 저장하고 월간영업자료를 확인할 수 있어요.';
     homeConnect.textContent=session?'Drive 설정 열기':'Drive 연결하기';
     open.setAttribute('aria-haspopup','dialog');
     action.textContent=ready||folders?.needsFolderAccess?'Google 계정 다시 연결'
@@ -40954,7 +40957,7 @@ function wd09MountDriveSetup(connectDrive,home){
     account.textContent=session?'Google 계정 · '+session.account:'';
     tree.hidden=!folders;
     tree.textContent=folders?.tree||'';
-    feedback.textContent=message;
+    feedback.textContent=message||(missingHome?'캘린더와 할 일은 Google 계정 다시 연결에서 권한을 선택할 수 있어요.':'');
   }
   function resetGoogleServices(note){
     clearTimeout(expiryTimer);
