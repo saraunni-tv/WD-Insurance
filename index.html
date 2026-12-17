@@ -28169,12 +28169,17 @@ async function _managerDeleteFromSupa(id){
   var sb=getManagerSbClient();
   if(!sb){alert('설계매니저 삭제 실패 — 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');return false;}
   try{
-    var res=await sb.from('wd_partners_managers').delete().eq('id',id);
+    var res=await sb.from('wd_partners_managers').delete().eq('uid','WD23000').eq('id',id).select('id');
     if(res.error){
       console.error('[managers delete]',res.error.message);
       alert('설계매니저 삭제 실패: '+res.error.message);
       return false;
     }
+    if(!Array.isArray(res.data)||res.data.length!==1||String(res.data[0].id)!==String(id)){
+      alert('삭제 대상이 확인되지 않았어요. 보험사 정보를 다시 열어 주세요.');
+      return false;
+    }
+    if(!mgrIsAdmin()||getManagerSbClient()!==sb)return false;
   }catch(e){
     console.error('[managers delete]',e&&e.message);
     alert('설계매니저 삭제 실패: '+(e&&e.message?e.message:'네트워크 오류'));
@@ -39748,6 +39753,12 @@ function openDesignProgressModal(){
             &&['손보','생보'].includes(row.type)&&typeof row.insurer==='string'&&!!row.insurer.trim()
             &&row.data&&typeof row.data==='object'&&!Array.isArray(row.data)
             &&String(row.data.id)===String(row.id)&&row.data.type===row.type&&row.data.insurer===row.insurer;
+        }else if(table==='wd_partners_managers'&&request.method==='DELETE'){
+          // 공용 보험사 정보: 인증된 지점장이 화면에 표시된 단건만 삭제.
+          const id=matched('id'),params=url.searchParams;
+          authorized=uid==='WD23000'&&_UID===uid&&exactOwner&&!!id
+            &&params.size===3&&params.getAll('select').length===1&&params.get('select')==='id'
+            &&getMgrs().some(record=>record.id!=null&&String(record.id)===id);
         }else if(table==='wd_partners_preferences'&&request.method==='POST'){
           const rows=await request.clone().json();
           const row=Array.isArray(rows)&&rows.length===1?rows[0]:null;
