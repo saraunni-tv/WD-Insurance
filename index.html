@@ -18121,7 +18121,7 @@ body:has(#pg-links.on) #hdr .hdr-chevron {color:#51495b}
 </header>
 <div class="cm-form-fields">
 <label>보험 종류<select id="cm-editor-type" aria-label="보험 종류" onchange="cmSelectEditorType()"><option value="nonlife">손해보험</option><option value="life">생명보험</option></select></label>
-<label>보험사<select id="cm-editor-company" aria-label="보험사" onchange="cmFillEditorFields()"></select></label>
+<label>보험사<select id="cm-editor-company" aria-label="보험사" onchange="cmFillEditorFields()"></select><input id="cm-editor-company-name" type="text" aria-label="보험사명" placeholder="보험사명 직접 입력" list="cm-editor-company-options" maxlength="80" autocomplete="off" style="display:none" onchange="cmFillEditorFields()"><datalist id="cm-editor-company-options"></datalist></label>
 <label>접속주소<input id="cm-editor-url" type="text" inputmode="url" autocomplete="off" placeholder="예: https://보험사 로그인 주소"></label>
 <label>코드<input id="cm-editor-code" type="text" autocomplete="off"></label>
 <label>비밀번호<input id="cm-editor-pw" type="password" autocomplete="new-password"></label>
@@ -24966,6 +24966,7 @@ var HUB_SYSTEM_DATA={
   ],
   life:[
     {name:'ABL생명',url:'http://ga.abllife.co.kr'},
+    {name:'AIA생명',url:'https://omni.aia.co.kr/imap/login'},
     {name:'DB생명',url:'http://etopia.dongbulife.com'},
     {name:'IBK연금보험',url:'https://sf.ibki.co.kr'},
     {name:'iM생명',url:'https://fgs.dgbfnlife.com:8443/'},
@@ -25168,6 +25169,35 @@ const cmKey=(type,company)=>hubSystemSavedKey(hubSystemCompanyType(type),company
 const cmAccounts=()=>_cmLoadState==='preview'?_cmPreviewAccounts:HUB_SYSTEM_SAVED;
 const cmAccountEditable=()=>_cmLoadState==='ready'||_cmLoadState==='preview';
 const cmRegistered=row=>Boolean(hubSystemAccountCode(row)||row?.login_pw);
+const cmCanAddCompany=()=>mgrIsAdmin()||(_UID==='preview'&&_cmLoadState==='preview');
+const cmNameKey=name=>String(name||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+function cmValidCompanyName(name){return !!name&&name.length<=80&&!/[|\x00-\x1f\x7f]/.test(name);}
+function cmCompanies(type){
+  const list=(HUB_SYSTEM_DATA[type]||[]).slice();
+  if(!cmCanAddCompany())return list;
+  const prefix=hubSystemCompanyType(type)+'|';
+  const add=name=>{
+    if(cmValidCompanyName(name)&&!list.some(c=>cmNameKey(c.name)===cmNameKey(name)))list.push({name,url:''});
+  };
+  // 신규 직접 입력 회사는 기존 개인별 표시 설정 및 본인 계정에서만 복원.
+  const prefs=cmReadLocalPreferences();
+  for(const [key,value] of Object.entries(prefs)){
+    if(key.startsWith(prefix)&&value?.companyAdded===true)add(key.slice(prefix.length));
+  }
+  for(const row of Object.values(cmAccounts())){
+    if(row?.uid===_UID&&row.company_type===hubSystemCompanyType(type))add(row.company_name);
+  }
+  return list;
+}
+function cmEditorCompany(type){
+  if(!cmCanAddCompany()){
+    const value=cmElement('cm-editor-company').value;
+    return value===''?null:(cmCompanies(type)[Number(value)]||null);
+  }
+  const name=cmElement('cm-editor-company-name').value.trim();
+  if(!cmValidCompanyName(name))return null;
+  return cmCompanies(type).find(c=>cmNameKey(c.name)===cmNameKey(name))||{name,url:''};
+}
 function codeMgrAllowed(){return !!(_UID&&getSbClient());}
 function cmParseUrl(raw){
   const value=raw.trim();
@@ -25272,13 +25302,13 @@ function filterCodeMgrList(){
 }
 function renderCodeMgrList(){
   const type=_cmTab, accounts=cmAccountEditable()?cmAccounts():{};
-  const cards=_cmLoadState==='loading'?[]:HUB_SYSTEM_DATA[type].map((company,index)=>{
+  const cards=_cmLoadState==='loading'?[]:cmCompanies(type).map((company,index)=>{
     const key=cmKey(type,company),saved=accounts[key],registered=cmRegistered(saved);
-    return {company,index,saved,registered,pinned:registered&&_cmLocalPreferences[key]?.pinned===true};
+    return {company,index,saved,registered,pinned:registered&&_cmLocalPreferences[key]?.pinned===true,added:cmCanAddCompany()&&_cmLocalPreferences[key]?.companyAdded===true};
   });
   cards.sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Number(b.registered)-Number(a.registered)||a.index-b.index);
-  cmElement('cm-list').innerHTML=cards.map(({company,index,saved,registered,pinned})=>
-    '<article class="cm-card" data-company="'+esc(company.name)+'" data-registered="'+registered+'" data-pinned="'+pinned+'" id="cm-card-'+type+'-'+index+'">'+cmCardView(company,type,index,saved,pinned)+'</article>'
+  cmElement('cm-list').innerHTML=cards.map(({company,index,saved,registered,pinned,added})=>
+    '<article class="cm-card" data-company="'+esc(company.name)+'" data-registered="'+(registered||added)+'" data-pinned="'+pinned+'" id="cm-card-'+type+'-'+index+'">'+cmCardView(company,type,index,saved,pinned)+'</article>'
   ).join('');
   cmElement('cm-register').disabled=!cmAccountEditable();
   filterCodeMgrList();
@@ -25309,7 +25339,7 @@ function cmTogglePw(type,index){
   const card=cmElement('cm-card-'+type+'-'+index);
   const value=cmElement('cm-pwval-'+type+'-'+index);
   const button=card?.querySelector('.cm-reveal');
-  const company=HUB_SYSTEM_DATA[type]?.[index];
+  const company=cmCompanies(type)[index];
   const password=company&&cmAccounts()[cmKey(type,company)]?.login_pw;
   if(!value||!button||!password)return;
   const visible=button.getAttribute('aria-pressed')!=='true';
@@ -25319,7 +25349,7 @@ function cmTogglePw(type,index){
   button.setAttribute('aria-pressed',String(visible));
 }
 function cmPinCard(type,index,input){
-  const company=HUB_SYSTEM_DATA[type]?.[index];
+  const company=cmCompanies(type)[index];
   if(!company||!cmAccountEditable())return;
   if(!cmSaveLocalPreference(cmKey(type,company),{pinned:input.checked})){
     input.checked=!input.checked;
@@ -25336,7 +25366,7 @@ function cmOpenEditor(type=_cmTab,index=null){
   if(!cmAccountEditable())return;
   const editor=cmElement('cm-account-editor');
   if(editor.open)return;
-  const company=HUB_SYSTEM_DATA[type]?.[index];
+  const company=cmCompanies(type)[index];
   const editing=Boolean(company&&cmRegistered(cmAccounts()[cmKey(type,company)]));
   _cmEditorState={uid:_UID,client:getSbClient(),request:_cmRequest,trigger:document.activeElement,type,index,editing};
   cmElement('cm-editor-form').reset();
@@ -25345,30 +25375,42 @@ function cmOpenEditor(type=_cmTab,index=null){
   cmElement('cm-editor-save').textContent=editing?'저장':'등록';
   cmElement('cm-editor-type').value=type;
   cmElement('cm-editor-type').disabled=editing;
-  cmElement('cm-editor-company').disabled=editing;
+  const direct=cmCanAddCompany();
+  const select=cmElement('cm-editor-company'),input=cmElement('cm-editor-company-name');
+  select.style.display=direct?'none':'';
+  input.style.display=direct?'':'none';
+  select.disabled=direct||editing;
+  input.disabled=!direct||editing;
   cmSelectEditorType(index);
   editor.showModal();
   if(editing)cmElement('cm-editor-url').focus();
-  else cmElement('cm-editor-company').focus();
+  else (direct?input:select).focus();
 }
 function cmSelectEditorType(selected=null){
   const type=cmElement('cm-editor-type').value;
-  const select=cmElement('cm-editor-company');
+  const select=cmElement('cm-editor-company'),input=cmElement('cm-editor-company-name');
+  const options=cmElement('cm-editor-company-options'),companies=cmCompanies(type);
   select.replaceChildren(new Option('보험사 선택',''));
-  HUB_SYSTEM_DATA[type].forEach((company,index)=>{
+  options.replaceChildren();
+  companies.forEach((company,index)=>{
     if(!cmRegistered(cmAccounts()[cmKey(type,company)])||_cmEditorState?.editing&&index===selected){
       select.add(new Option(company.name,String(index)));
+      options.append(new Option(company.name,company.name));
     }
   });
   select.value=selected===null?'':String(selected);
+  input.value=selected===null?'':companies[selected]?.name||'';
+  cmElement('cm-editor-url').value='';
   cmFillEditorFields();
 }
 function cmFillEditorFields(){
   const type=cmElement('cm-editor-type').value;
-  const value=cmElement('cm-editor-company').value;
-  const company=value===''?null:HUB_SYSTEM_DATA[type][Number(value)];
+  const company=cmEditorCompany(type);
   const saved=company&&cmAccounts()[cmKey(type,company)];
-  cmElement('cm-editor-url').value=company?cmAddress(type,company):'';
+  const address=cmElement('cm-editor-url');
+  const autoUrl=company?cmAddress(type,company):'';
+  if(!cmCanAddCompany()||!address.value||_cmEditorState?.editing||address.value===_cmEditorState?.autoUrl)address.value=autoUrl;
+  if(_cmEditorState)_cmEditorState.autoUrl=autoUrl;
   cmElement('cm-editor-code').value=hubSystemAccountCode(saved);
   const password=cmElement('cm-editor-pw');
   password.value='';
@@ -25392,16 +25434,33 @@ async function cmSubmitEditor(event){
   const editor=cmElement('cm-account-editor'),state=_cmEditorState;
   if(editor.dataset.busy||!state||state.uid!==_UID||state.client!==getSbClient()||state.request!==_cmRequest)return;
   const status=cmElement('cm-editor-status');
-  const type=cmElement('cm-editor-type').value,value=cmElement('cm-editor-company').value;
-  const company=value===''?null:HUB_SYSTEM_DATA[type]?.[Number(value)];
-  if(!company){status.textContent='보험사를 선택해 주세요.';return;}
+  const type=cmElement('cm-editor-type').value;
+  const company=cmEditorCompany(type);
+  const direct=cmCanAddCompany();
+  if(!company){status.textContent=direct?'보험사명을 입력해 주세요.':'보험사를 선택해 주세요.';return;}
+  if(!state.editing&&cmRegistered(cmAccounts()[cmKey(type,company)])){
+    status.textContent='이미 등록된 보험사입니다. 기존 계정에서 수정해 주세요.';return;
+  }
   let url;
   try{url=cmParseUrl(cmElement('cm-editor-url').value);}
   catch{status.textContent='보험사 로그인 첫 화면의 주소를 넣어 주세요.';return;}
   const key=cmKey(type,company), saved=cmAccounts()[key];
   const carrier_code=cmElement('cm-editor-code').value.trim();
   const login_pw=cmElement('cm-editor-pw').value||saved?.login_pw||'';
-  if(!carrier_code&&!login_pw){status.textContent='코드 또는 비밀번호를 입력해 주세요.';return;}
+  if(!carrier_code&&!login_pw&&!direct){status.textContent='코드 또는 비밀번호를 입력해 주세요.';return;}
+  if(direct&&!state.editing&&(!carrier_code&&!login_pw||!cmCompanies(type).some(c=>c.name===company.name))){
+    if(!url){status.textContent='보험사 로그인 주소를 입력해 주세요.';return;}
+    if(!cmSaveLocalPreference(key,{url,companyAdded:true})){
+      status.textContent='보험사 표시 정보를 저장하지 못했어요.';return;
+    }
+    if(!carrier_code&&!login_pw){
+      cmElement('cm-search').value='';
+      swCodeMgrTab(type);
+      cmElement('cm-feedback').textContent=HUB_SYSTEM_DATA[type].some(c=>c.name===company.name)?'보험사를 등록했어요. 코드는 각자 로그인 후 등록할 수 있어요.':'보험사를 이 브라우저에 등록했어요.';
+      cmCloseEditor();
+      return;
+    }
+  }
   const controls=Array.from(editor.querySelectorAll('input,select,button')).filter(control=>!control.disabled);
   editor.dataset.busy='1';
   controls.forEach(control=>{control.disabled=true;});
@@ -25422,7 +25481,7 @@ async function cmSubmitEditor(event){
   cmCloseEditor();
 }
 async function cmDeleteCard(type,index){
-  const company=HUB_SYSTEM_DATA[type]?.[index];
+  const company=cmCompanies(type)[index];
   if(!company||!cmAccountEditable()||!cmRegistered(cmAccounts()[cmKey(type,company)]))return;
   const card=cmElement('cm-card-'+type+'-'+index);
   if(!card||card.dataset.busy||!confirm(company.name+' 계정을 삭제할까요? 접속주소는 남아요.'))return;
@@ -28355,7 +28414,7 @@ const miBranchField={branchName:['mgr-branch','지점·사업단']};
 function mgrUpdateInsurerOptions(keepVal){
   const type=miId('mgr-type').value;
   const select=miId('mgr-insurer');
-  const insurers=type==='손보'?INSURERS_NONLIFE:INSURERS_LIFE;
+  const insurers=type==='손보'?INSURERS_NONLIFE:['AIA생명',...INSURERS_LIFE];
   const name=keepVal??select.value;
   const available=[...new Set([...insurers,...(keepVal&&!insurers.includes(keepVal)?[keepVal]:[])])];
   select.replaceChildren(new Option('보험사 선택',''),...available.map(item=>new Option(item,item)));
@@ -39661,7 +39720,7 @@ function openDesignProgressModal(){
         if(memo||code){
           const row=await request.clone().json();
           const knownCompany=code&&['nonlife','life'].some(type=>hubSystemCompanyType(type)===row?.company_type
-            &&HUB_SYSTEM_DATA[type].some(company=>company.name===row?.company_name));
+            &&cmCompanies(type).some(company=>company.name===row?.company_name));
           if(row?.uid===uid&&(memo||knownCompany)&&isVerified()){
             return fetch(request,{cache:'no-store',credentials:'omit',redirect:'error'});
           }
